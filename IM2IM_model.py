@@ -28,7 +28,10 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 def load_image(image_path):
     return Image.open(image_path).convert("RGB")
 
-def load_and_augment_dataset(dataset_path, num_augmentations=3): #num_augmentations can be changed depending on task
+DEFAULT_NUM_AUGMENTATIONS = 8  # number of augmented copies generated per image pair
+
+
+def load_and_augment_dataset(dataset_path, num_augmentations=DEFAULT_NUM_AUGMENTATIONS): #num_augmentations can be changed depending on task
     augmented_pairs = []
 
     pair_folders = os.listdir(dataset_path)
@@ -70,14 +73,14 @@ def transform_images(input_image, output_image):
     input_image = TF.to_pil_image(input_image)
     output_image = TF.to_pil_image(output_image)
 
-    resize = transforms.Resize(size=(256, 256))
+    resize = transforms.Resize(size=(286, 286))
     input_image = resize(input_image)
     output_image = resize(output_image)
 
-    # #Randomly crops the pair of images
-    # i, j, h, w = transforms.RandomCrop.get_params(input_image, output_size=(256, 256))
-    # input_image = TF.crop(input_image, i, j, h, w)
-    # output_image = TF.crop(output_image, i, j, h, w)
+    #Randomly crops the pair of images using the same crop parameters
+    i, j, h, w = transforms.RandomCrop.get_params(input_image, output_size=(256, 256))
+    input_image = TF.crop(input_image, i, j, h, w)
+    output_image = TF.crop(output_image, i, j, h, w)
 
     #Randomly horizontally flips the pair of images
     if random.random() > 0.5:
@@ -89,49 +92,50 @@ def transform_images(input_image, output_image):
         input_image = TF.vflip(input_image)
         output_image = TF.vflip(output_image)
 
-    # #Randomly tils the pair of images
-    # affine_param = transforms.RandomAffine.get_params(
-    #     degrees = [-180, 180], translate = [0.3,0.3],  
-    #     img_size = [520, 520], scale_ranges = [1, 1.3], 
-    #     shears = [2,2])
-    # input_image = TF.affine(input_image, 
-    #                   affine_param[0], affine_param[1],
-    #                   affine_param[2], affine_param[3])
-    # output_image = TF.affine(output_image, 
-    #                  affine_param[0], affine_param[1],
-    #                  affine_param[2], affine_param[3])
+    #Randomly tilts the pair of images using the same affine parameters
+    if random.random() < 0.5:
+        affine_param = transforms.RandomAffine.get_params(
+            degrees=[-30, 30], translate=[0.1, 0.1],
+            scale_ranges=[0.9, 1.1], shears=[5, 5],
+            img_size=[input_image.height, input_image.width])
+        input_image = TF.affine(input_image,
+                          affine_param[0], affine_param[1],
+                          affine_param[2], affine_param[3])
+        output_image = TF.affine(output_image,
+                         affine_param[0], affine_param[1],
+                         affine_param[2], affine_param[3])
 
     #Randomly changes the brightness of the pair of images
-    brightness_factor = random.uniform(0.8, 1.2)
+    brightness_factor = random.uniform(0.7, 1.3)
     input_image = ImageEnhance.Brightness(input_image).enhance(brightness_factor)
     output_image = ImageEnhance.Brightness(output_image).enhance(brightness_factor)
 
     #Randomly changes the contrast of the pair of images
-    contrast_factor = random.uniform(0.8, 1.2)
+    contrast_factor = random.uniform(0.7, 1.3)
     input_image = ImageEnhance.Contrast(input_image).enhance(contrast_factor)
     output_image = ImageEnhance.Contrast(output_image).enhance(contrast_factor)
 
     #Randomly changes the saturation of the pair of images
-    saturation_factor = random.uniform(0.8, 1.2)
+    saturation_factor = random.uniform(0.7, 1.3)
     input_image = ImageEnhance.Color(input_image).enhance(saturation_factor)
     output_image = ImageEnhance.Color(output_image).enhance(saturation_factor)
 
-    #Randomly changes the hue of the pair of images
-    hue_factor = random.uniform(0.8, 1.2)
-    input_image = ImageEnhance.Sharpness(input_image).enhance(hue_factor)
-    output_image = ImageEnhance.Sharpness(output_image).enhance(hue_factor)
+    #Randomly changes the sharpness of the pair of images
+    sharpness_factor = random.uniform(0.7, 1.3)
+    input_image = ImageEnhance.Sharpness(input_image).enhance(sharpness_factor)
+    output_image = ImageEnhance.Sharpness(output_image).enhance(sharpness_factor)
 
     input_image = np.array(input_image)
     output_image = np.array(output_image)
 
     #Randomly adds gaussian blur to the pair of images
-    if random.random() < 0.25:
-        sigma_param = random.uniform(0.1, 0.5)
+    if random.random() < 0.35:
+        sigma_param = random.uniform(0.1, 0.8)
         input_image = gaussian(input_image, sigma=sigma_param)
         output_image = gaussian(output_image, sigma=sigma_param)
     
     #Randomly adds unsharp mask to the pair of images
-    if random.random() < 0.25:
+    if random.random() < 0.35:
         radius_param = random.uniform(0, 2)
         amount_param = random.uniform(0.2, 1)
         input_image = unsharp_mask(input_image, radius=radius_param, amount=amount_param)

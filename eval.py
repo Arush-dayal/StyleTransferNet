@@ -19,7 +19,7 @@ from torch.autograd import Variable
 import torchvision.utils as vutils
 from barbar import Bar
 
-from IM2IM_model import Generator, Encoder
+from IM2IM_model import Generator, Encoder, load_and_augment_dataset
 from preprocess import Preprocessing, CustomDataset
 
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -36,7 +36,8 @@ E.eval()
 
 
 dataset_path = "C:/Users/arush/Downloads/loading/inf_seen" #Update path to the folder containing the dataset
-paired_data = Preprocessing.load_dataset(dataset_path)
+# Apply the same paired augmentations before the inference pass
+paired_data = load_and_augment_dataset(dataset_path)
 
 custom_dataset = CustomDataset(paired_data)
 batch_size = 1
